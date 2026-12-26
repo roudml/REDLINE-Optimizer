@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 from pathlib import Path
 import winreg
+import json
 
 APP_NAME = "REDLINE"
 RED = "#ff3030"
@@ -16,6 +17,8 @@ PANEL = "#151518"
 PANEL2 = "#1d1d22"
 TEXT = "#f4f4f5"
 MUTED = "#a1a1aa"
+BLUE = "#3978ff"
+PURPLE = "#9b59ff"
 
 def run_command(args):
     try:
@@ -37,8 +40,14 @@ class RedlineApp:
         self.root.geometry("1020x700")
         self.root.minsize(860, 600)
         self.root.configure(bg=BG)
+        self.settings_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "REDLINE" / "settings.json"
+        self.settings = self._load_settings()
+        self.accent = self.settings.get("accent", RED)
+        self.animations_enabled = self.settings.get("animations", True)
+        self.button_widgets = []
         self._style()
         self._build()
+        self._apply_interface_settings()
         self.refresh_monitor()
 
     def _style(self):
@@ -49,19 +58,125 @@ class RedlineApp:
             pass
         style.configure("TNotebook", background=BG, borderwidth=0)
         style.configure("TNotebook.Tab", background=PANEL2, foreground=TEXT, padding=(18, 10), borderwidth=0)
-        style.map("TNotebook.Tab", background=[("selected", RED)], foreground=[("selected", "white")])
+        style.map("TNotebook.Tab", background=[("selected", self.accent)], foreground=[("selected", "white")])
         style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=27, borderwidth=0)
         style.configure("Treeview.Heading", background=PANEL2, foreground=TEXT, relief="flat")
         style.map("Treeview", background=[("selected", "#5a1717")], foreground=[("selected", "white")])
 
     def _button(self, parent, label, command, primary=False):
-        b = tk.Button(parent, text=label, command=command, bg=RED if primary else PANEL2,
-                      fg="white", activebackground="#ff5555" if primary else "#33333a",
-                      activeforeground="white", relief="flat", bd=0, padx=16, pady=10,
-                      cursor="hand2", font=("Segoe UI", 9, "bold"))
-        b.bind("<Enter>", lambda e: b.configure(bg="#ff4b4b" if primary else "#303037"))
-        b.bind("<Leave>", lambda e: b.configure(bg=RED if primary else PANEL2))
+        normal = self.accent if primary else PANEL2
+        hover = self._mix_color(normal, "#ffffff", 0.13)
+        b = tk.Button(parent, text=label, command=command, bg=normal, fg="white",
+                      activebackground=hover, activeforeground="white", relief="flat", bd=0,
+                      padx=16, pady=10, cursor="hand2", font=("Segoe UI", 9, "bold"))
+        b._redline_primary = primary
+        b._redline_normal = normal
+        b._redline_hover = hover
+        b.bind("<Enter>", lambda e, w=b: self._animate_button(w, w._redline_normal, w._redline_hover))
+        b.bind("<Leave>", lambda e, w=b: self._animate_button(w, w._redline_hover, w._redline_normal))
+        self.button_widgets.append(b)
         return b
+
+    @staticmethod
+    def _mix_color(a, b, amount):
+        try:
+            a = a.lstrip("#"); b = b.lstrip("#")
+            vals = [round(int(a[i:i+2], 16) * (1-amount) + int(b[i:i+2], 16) * amount) for i in (0,2,4)]
+            return "#%02x%02x%02x" % tuple(vals)
+        except Exception:
+            return a
+
+    def _animate_button(self, widget, start, end):
+        if not self.animations_enabled:
+            widget.configure(bg=end)
+            return
+        steps = 5
+        def frame(i=0):
+            if not widget.winfo_exists():
+                return
+            widget.configure(bg=self._mix_color(start, end, (i+1)/steps))
+            if i + 1 < steps:
+                self.root.after(18, lambda: frame(i+1))
+        frame()
+
+    def _load_settings(self):
+        try:
+            with open(self.settings_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if data.get("accent") not in (RED, BLUE, PURPLE):
+                data["accent"] = RED
+            return data
+        except Exception:
+            return {"accent": RED, "animations": True, "density": "Стандартный"}
+
+    def _save_settings(self):
+        try:
+            self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.settings_path, "w", encoding="utf-8") as f:
+                json.dump(self.settings, f, ensure_ascii=False, indent=2)
+        except Exception as exc:
+            messagebox.showwarning("REDLINE", f"Не удалось сохранить настройки интерфейса: {exc}")
+
+    def _apply_interface_settings(self):
+        self.accent = self.settings.get("accent", RED)
+        self.animations_enabled = bool(self.settings.get("animations", True))
+        try:
+            self.tabs.tab(0, text="Обзор")
+            style = ttk.Style()
+            style.map("TNotebook.Tab", background=[("selected", self.accent)])
+        except Exception:
+            pass
+        for b in getattr(self, "button_widgets", []):
+            if b.winfo_exists():
+                normal = self.accent if getattr(b, "_redline_primary", False) else PANEL2
+                hover = self._mix_color(normal, "#ffffff", 0.13)
+                b._redline_normal, b._redline_hover = normal, hover
+                b.configure(bg=normal, activebackground=hover)
+        self.root.configure(bg=BG)
+        if self.settings.get("density") == "Компактный":
+            self.root.geometry("940x640")
+        else:
+            self.root.geometry("1020x700")
+
+    def _settings_tab(self):
+        page = self._page("Настройки")
+        box = self._section(page, "ВНЕШНИЙ ВИД", "Настрой интерфейс REDLINE под себя. Изменения сохраняются на этом компьютере.")
+        tk.Label(box, text="Акцентный цвет", bg=PANEL, fg=TEXT, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(2, 5))
+        self.accent_var = tk.StringVar(value={RED: "Красный", BLUE: "Синий", PURPLE: "Фиолетовый"}.get(self.accent, "Красный"))
+        accent_menu = ttk.Combobox(box, textvariable=self.accent_var, values=["Красный", "Синий", "Фиолетовый"], state="readonly", width=22)
+        accent_menu.pack(anchor="w", pady=(0, 12))
+        tk.Label(box, text="Анимация кнопок", bg=PANEL, fg=TEXT, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.anim_var = tk.BooleanVar(value=self.animations_enabled)
+        tk.Checkbutton(box, text="Плавная анимация при наведении", variable=self.anim_var, bg=PANEL, fg=TEXT,
+                       selectcolor=PANEL2, activebackground=PANEL, activeforeground=TEXT, font=("Segoe UI", 10)).pack(anchor="w", pady=(4, 12))
+        tk.Label(box, text="Плотность интерфейса", bg=PANEL, fg=TEXT, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.density_var = tk.StringVar(value=self.settings.get("density", "Стандартный"))
+        density_menu = ttk.Combobox(box, textvariable=self.density_var, values=["Компактный", "Стандартный"], state="readonly", width=22)
+        density_menu.pack(anchor="w", pady=(4, 14))
+        self._button(box, "СОХРАНИТЬ НАСТРОЙКИ", self.save_interface_settings, True).pack(anchor="w")
+
+    def save_interface_settings(self):
+        self.settings["accent"] = {"Красный": RED, "Синий": BLUE, "Фиолетовый": PURPLE}.get(self.accent_var.get(), RED)
+        self.settings["animations"] = bool(self.anim_var.get())
+        self.settings["density"] = self.density_var.get()
+        self._save_settings()
+        self._apply_interface_settings()
+        self.status.set("Настройки интерфейса сохранены.")
+        messagebox.showinfo("REDLINE", "Настройки интерфейса сохранены. Цвет и анимации применены.")
+
+    def _premium_tab(self):
+        page = self._page("PREMIUM")
+        hero = self._section(page, "REDLINE PREMIUM", "Расширенные инструменты и дополнительные профили производительности. Премиум-функции пока находятся в разработке.")
+        tk.Label(hero, text="PREMIUM", bg=PANEL, fg=self.accent, font=("Segoe UI", 22, "bold")).pack(anchor="w", pady=(4, 8))
+        for title, desc in [
+            ("Расширенные профили", "Отдельные профили для игр, работы и экономии энергии."),
+            ("Глубокая диагностика", "Подробная информация о загрузке и состоянии системы."),
+            ("Автоматическое обслуживание", "Настраиваемые напоминания и сценарии обслуживания.")]:
+            row = tk.Frame(hero, bg=PANEL2, padx=12, pady=10)
+            row.pack(fill="x", pady=5)
+            tk.Label(row, text="🔒  " + title, bg=PANEL2, fg=TEXT, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+            tk.Label(row, text=desc, bg=PANEL2, fg=MUTED, font=("Segoe UI", 9), wraplength=800, justify="left").pack(anchor="w", pady=(4, 0))
+        self._button(hero, "УЗНАТЬ О REDLINE PREMIUM", lambda: messagebox.showinfo("REDLINE PREMIUM", "Премиум-лицензирование ещё не подключено. Не вводите и не покупайте ключи на сторонних сайтах."), True).pack(anchor="w", pady=(12, 0))
 
     def _build(self):
         header = tk.Frame(self.root, bg=BG)
@@ -87,6 +202,8 @@ class RedlineApp:
         self._cleanup_tab()
         self._startup_tab()
         self._monitor_tab()
+        self._settings_tab()
+        self._premium_tab()
         footer = tk.Label(self.root, text="CREATED BY ROUD  •  REDLINE", bg=BG, fg="#777780",
                           font=("Segoe UI", 8, "bold"))
         footer.pack(pady=(0, 10))

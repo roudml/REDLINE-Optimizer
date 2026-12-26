@@ -43,3 +43,6 @@ REDLINE OPTIMIZER — BUILD PACKAGE
 - Мониторинг CPU, RAM, свободного места и GPU.
 
 Примечание: некоторые действия Windows могут требовать запуск от имени администратора.
+
+
+Version 2 UI additions: smooth button hover animations, saved interface accent color and density settings, and a REDLINE PREMIUM preview tab. Premium licensing is not connected yet; no payment or activation is processed by this build.
