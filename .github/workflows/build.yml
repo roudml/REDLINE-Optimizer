@@ -1,0 +1,39 @@
+
+name: Build REDLINE EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller psutil
+
+      - name: Build EXE
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onefile --name REDLINE_Optimizer --collect-all psutil redline_optimizer.py
+
+      - name: Package ZIP
+        run: |
+          Compress-Archive -Path dist/REDLINE_Optimizer.exe -DestinationPath REDLINE_Optimizer.zip -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: REDLINE_Optimizer_Windows
+          path: REDLINE_Optimizer.zip
