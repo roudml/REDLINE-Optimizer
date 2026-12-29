@@ -46,3 +46,14 @@ REDLINE OPTIMIZER — BUILD PACKAGE
 
 
 Version 2 UI additions: smooth button hover animations, saved interface accent color and density settings, and a REDLINE PREMIUM preview tab. Premium licensing is not connected yet; no payment or activation is processed by this build.
+
+
+НОВОЕ В ЭТОЙ ВЕРСИИ
+- Добавлена вкладка «Игровые профили»: Fortnite, Counter-Strike 2, Roblox и Dota 2.
+- Добавлены рекомендации для ПК AMD FX-6300 / GTX 1050 Ti / 16 GB RAM.
+- Добавлен быстрый переход к графическим настройкам Windows и Game Mode.
+- Добавлено открытие папки конфигурации Fortnite.
+- Добавлена иконка REDLINE.ico на основе предоставленной эмблемы R.
+
+Профили показывают безопасные рекомендации и открывают системные настройки.
+Они не гарантируют определённый прирост FPS и не меняют игровые конфиги автоматически.

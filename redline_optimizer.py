@@ -20,6 +20,10 @@ MUTED = "#a1a1aa"
 BLUE = "#3978ff"
 PURPLE = "#9b59ff"
 
+def resource_path(name):
+    base = getattr(sys, "_MEIPASS", str(Path(__file__).resolve().parent))
+    return str(Path(base) / name)
+
 def run_command(args):
     try:
         return subprocess.run(args, capture_output=True, text=True, shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -260,6 +264,100 @@ class RedlineApp:
             messagebox.showinfo("REDLINE", "Настройки применены. Для некоторых изменений может потребоваться выход из системы.")
         except Exception as exc:
             messagebox.showerror("REDLINE", f"Не удалось применить настройки:\n{exc}")
+
+
+    def _games_tab(self):
+        page = self._page("Игровые профили")
+        box = self._section(
+            page, "ИНДИВИДУАЛЬНЫЕ ПРОФИЛИ ИГР",
+            "Рекомендации рассчитаны на твой ПК: AMD FX-6300, GTX 1050 Ti, 16 ГБ RAM, Windows 10. "
+            "Профили не обещают фиксированный прирост FPS: результат зависит от температуры, драйвера и сцены."
+        )
+        self.game_var = tk.StringVar(value="Fortnite")
+        tk.Label(box, text="Выбери игру", bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(2, 5))
+        chooser = ttk.Combobox(
+            box, textvariable=self.game_var,
+            values=["Fortnite", "Counter-Strike 2", "Roblox", "Dota 2"],
+            state="readonly", width=28
+        )
+        chooser.pack(anchor="w", pady=(0, 10))
+        chooser.bind("<<ComboboxSelected>>", lambda _e: self._show_game_profile())
+
+        self.game_profile_text = tk.Text(
+            box, height=15, wrap="word", bg=PANEL2, fg=TEXT,
+            insertbackground=TEXT, relief="flat", padx=12, pady=10,
+            font=("Segoe UI", 9)
+        )
+        self.game_profile_text.pack(fill="both", expand=True, pady=(0, 10))
+        self.game_profile_text.configure(state="disabled")
+
+        actions = tk.Frame(box, bg=PANEL)
+        actions.pack(anchor="w", fill="x")
+        self._button(actions, "ОТКРЫТЬ НАСТРОЙКИ ГРАФИКИ WINDOWS",
+                     lambda: self.open_uri("ms-settings:display-advancedgraphics"), True).pack(side="left", padx=(0, 8))
+        self._button(actions, "ОТКРЫТЬ ИГРОВОЙ РЕЖИМ",
+                     lambda: self.open_uri("ms-settings:gaming-gamemode")).pack(side="left", padx=8)
+        self._button(actions, "ПАПКА КОНФИГУРАЦИИ FORTNITE",
+                     self.open_fortnite_config).pack(side="left", padx=8)
+        self._show_game_profile()
+
+    def _show_game_profile(self):
+        profiles = {
+            "Fortnite": (
+                "FORTNITE — ПРИОРИТЕТ: СТАБИЛЬНЫЙ FPS\\n\\n"
+                "• Rendering Mode: Performance Mode; перезапусти игру после переключения.\\n"
+                "• Разрешение для первого теста: 1280×720. Затем сравни 1600×900.\\n"
+                "• V-Sync: Off; Motion Blur: Off; Shadows: Off.\\n"
+                "• Textures / Effects / Post Processing: Low.\\n"
+                "• Удали High Resolution Textures через Epic Games Launcher, если они установлены.\\n"
+                "• В Windows назначь Fortnite режим «Высокая производительность» в параметрах графики.\\n\\n"
+                "ВАЖНО: GTX 1050 Ti не поддерживает DLSS. Не включай случайные .reg-твики. "
+                "Начни с Performance Mode и сравни FPS в одинаковой сцене."
+            ),
+            "Counter-Strike 2": (
+                "CS2 — ПРИОРИТЕТ: ВРЕМЯ КАДРА И ОТЗЫВЧИВОСТЬ\\n\\n"
+                "• Разрешение: начни с 1280×720 или 1600×900 и сравни.\\n"
+                "• Режим отображения: полноэкранный.\\n"
+                "• V-Sync: Off.\\n"
+                "• Global Shadow Quality: Low; Model/Texture Detail: Low или Medium.\\n"
+                "• Shader Detail и Particle Detail: Low; Ambient Occlusion: Off.\\n"
+                "• Не используй неизвестные launch options и конфиги из случайных источников.\\n"
+                "• Сравни средний FPS и 1% low на одной карте."
+            ),
+            "Roblox": (
+                "ROBLOX — ПРИОРИТЕТ: ПЛАВНОСТЬ\\n\\n"
+                "• В настройках игры переключи Graphics Mode на Manual.\\n"
+                "• Начни с Graphics Quality 3–5 и поднимай постепенно.\\n"
+                "• Закрой тяжёлые фоновые приложения.\\n"
+                "• Проверяй FPS в одном и том же игровом режиме: разные Roblox-игры "
+                "имеют разную нагрузку и ограничения FPS.\\n"
+                "• Не скачивай сторонние FPS unlocker и модифицированные клиенты."
+            ),
+            "Dota 2": (
+                "DOTA 2 — ПРИОРИТЕТ: СТАБИЛЬНОСТЬ В МАССОВЫХ СРАЖЕНИЯХ\\n\\n"
+                "• Используй полноэкранный режим.\\n"
+                "• Снизь тени, эффекты, качество текстур и сглаживание.\\n"
+                "• Отключи V-Sync, если важнее минимальная задержка.\\n"
+                "• Сравни Vulkan и DirectX 11, если оба доступны: оставь более стабильный вариант.\\n"
+                "• Проверяй производительность в одинаковой сцене, особенно во время командных боёв."
+            )
+        }
+        text = profiles.get(self.game_var.get(), profiles["Fortnite"])
+        self.game_profile_text.configure(state="normal")
+        self.game_profile_text.delete("1.0", "end")
+        self.game_profile_text.insert("1.0", text.replace("\\\\n", "\\n"))
+        self.game_profile_text.configure(state="disabled")
+
+    def open_fortnite_config(self):
+        folder = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "FortniteGame" / "Saved" / "Config" / "WindowsClient"
+        if folder.exists():
+            try:
+                os.startfile(str(folder))
+            except Exception as exc:
+                messagebox.showerror("REDLINE", f"Не удалось открыть папку: {exc}")
+        else:
+            messagebox.showinfo("REDLINE", "Папка конфигурации Fortnite пока не найдена. Запусти игру хотя бы один раз.")
 
     def _cleanup_tab(self):
         page = self._page("Очистка")
