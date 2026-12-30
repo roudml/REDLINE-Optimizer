@@ -9,6 +9,10 @@ from tkinter import ttk, messagebox
 from pathlib import Path
 import winreg
 import json
+import hashlib
+import hmac
+import secrets
+import re
 
 APP_NAME = "REDLINE"
 RED = "#ff3030"
@@ -46,6 +50,8 @@ class RedlineApp:
         self.root.configure(bg=BG)
         self.settings_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "REDLINE" / "settings.json"
         self.settings = self._load_settings()
+        self.account_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "REDLINE" / "accounts.json"
+        self.current_account = None
         self.accent = self.settings.get("accent", RED)
         self.animations_enabled = self.settings.get("animations", True)
         self.button_widgets = []
@@ -168,6 +174,133 @@ class RedlineApp:
         self.status.set("Настройки интерфейса сохранены.")
         messagebox.showinfo("REDLINE", "Настройки интерфейса сохранены. Цвет и анимации применены.")
 
+
+    def _load_accounts(self):
+        try:
+            with open(self.account_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _save_accounts(self, data):
+        self.account_path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.account_path.with_suffix(".tmp")
+        with open(temp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        temp.replace(self.account_path)
+
+    @staticmethod
+    def _password_digest(password, salt):
+        return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 310000).hex()
+
+    def _account_tab(self):
+        page = self._page("Аккаунт")
+        box = self._section(
+            page, "АККАУНТ REDLINE",
+            "Создай локальный аккаунт или войди в существующий. Аккаунты хранятся только на этом компьютере."
+        )
+        self.account_status_var = tk.StringVar(value="Сейчас вы не вошли в аккаунт.")
+        tk.Label(box, textvariable=self.account_status_var, bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(2, 12))
+
+        form = tk.Frame(box, bg=PANEL)
+        form.pack(fill="x", anchor="w")
+        tk.Label(form, text="Логин", bg=PANEL, fg=MUTED).grid(row=0, column=0, sticky="w", padx=(0, 10), pady=5)
+        self.account_username = tk.Entry(form, bg=PANEL2, fg=TEXT, insertbackground=TEXT, relief="flat", width=28)
+        self.account_username.grid(row=0, column=1, sticky="w", pady=5, ipady=6)
+        tk.Label(form, text="Пароль", bg=PANEL, fg=MUTED).grid(row=1, column=0, sticky="w", padx=(0, 10), pady=5)
+        self.account_password = tk.Entry(form, bg=PANEL2, fg=TEXT, insertbackground=TEXT,
+                                         relief="flat", width=28, show="•")
+        self.account_password.grid(row=1, column=1, sticky="w", pady=5, ipady=6)
+
+        buttons = tk.Frame(box, bg=PANEL)
+        buttons.pack(anchor="w", pady=(12, 8))
+        self._button(buttons, "ЗАРЕГИСТРИРОВАТЬСЯ", self.register_account, True).pack(side="left", padx=(0, 8))
+        self._button(buttons, "ВОЙТИ", self.login_account).pack(side="left", padx=8)
+        self._button(buttons, "ВЫЙТИ", self.logout_account).pack(side="left", padx=8)
+
+        note = self._section(
+            page, "О ПРАВАХ PREMIUM",
+            "В этой локальной сборке имя roud получает роль Premium без срока окончания; остальные имена — Standard. "
+            "Это локальная демонстрационная система: без сервера нельзя надёжно подтвердить владельца имени, "
+            "а файлы на компьютере можно изменить. Не используй здесь пароль от почты, Steam, Epic или других сервисов."
+        )
+        self._update_account_ui()
+
+    def _update_account_ui(self):
+        if not hasattr(self, "account_status_var"):
+            return
+        if self.current_account:
+            name = self.current_account
+            role = "PREMIUM НАВСЕГДА" if name.casefold() == "roud" else "STANDARD"
+            self.account_status_var.set(f"Вы вошли как: {name}  •  {role}")
+            self.admin_label.configure(text=f"{name.upper()} • {role}",
+                                       fg="#6ee7a8" if role.startswith("PREMIUM") else "#fbbf24")
+        else:
+            self.account_status_var.set("Сейчас вы не вошли в аккаунт. Доступен режим Standard.")
+            self.admin_label.configure(text="НЕ ВОШЁЛ", fg="#fbbf24")
+
+    def register_account(self):
+        username = self.account_username.get().strip()
+        password = self.account_password.get()
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,24}", username):
+            messagebox.showwarning("REDLINE", "Логин: 3–24 символа, только латинские буквы, цифры и _.")
+            return
+        if len(password) < 10:
+            messagebox.showwarning("REDLINE", "Придумай пароль длиной не менее 10 символов.")
+            return
+        accounts = self._load_accounts()
+        key = username.casefold()
+        if key in accounts:
+            messagebox.showwarning("REDLINE", "Такой аккаунт уже существует. Попробуй войти.")
+            return
+        salt = secrets.token_bytes(16)
+        accounts[key] = {
+            "username": username,
+            "salt": salt.hex(),
+            "password_hash": self._password_digest(password, salt),
+            "role": "premium" if key == "roud" else "standard"
+        }
+        try:
+            self._save_accounts(accounts)
+        except Exception as exc:
+            messagebox.showerror("REDLINE", f"Не удалось сохранить аккаунт: {exc}")
+            return
+        self.current_account = username
+        self.account_password.delete(0, "end")
+        self._update_account_ui()
+        messagebox.showinfo("REDLINE", "Аккаунт создан. " +
+                            ("Для roud активирован постоянный Premium." if key == "roud" else "Назначен Standard."))
+
+    def login_account(self):
+        username = self.account_username.get().strip()
+        password = self.account_password.get()
+        accounts = self._load_accounts()
+        record = accounts.get(username.casefold())
+        if not record:
+            messagebox.showerror("REDLINE", "Аккаунт не найден или пароль неверный.")
+            return
+        try:
+            salt = bytes.fromhex(record["salt"])
+            actual = self._password_digest(password, salt)
+            valid = hmac.compare_digest(actual, record["password_hash"])
+        except Exception:
+            valid = False
+        if not valid:
+            messagebox.showerror("REDLINE", "Аккаунт не найден или пароль неверный.")
+            return
+        self.current_account = record.get("username", username)
+        self.account_password.delete(0, "end")
+        self._update_account_ui()
+        messagebox.showinfo("REDLINE", f"Вход выполнен. Роль: {'Premium навсегда' if username.casefold() == 'roud' else 'Standard'}.")
+
+    def logout_account(self):
+        self.current_account = None
+        self.account_password.delete(0, "end")
+        self._update_account_ui()
+        messagebox.showinfo("REDLINE", "Вы вышли из аккаунта.")
+
     def _premium_tab(self):
         page = self._page("PREMIUM")
         hero = self._section(page, "REDLINE PREMIUM", "Расширенные инструменты и дополнительные профили производительности. Премиум-функции пока находятся в разработке.")
@@ -189,8 +322,8 @@ class RedlineApp:
         tk.Label(header, text="LINE", fg=RED, bg=BG, font=("Segoe UI", 25, "bold")).pack(side="left")
         tk.Label(header, text="ULTIMATE WINDOWS OPTIMIZER", fg=MUTED, bg=BG,
                  font=("Segoe UI", 9, "bold")).pack(side="left", padx=18, pady=(12, 0))
-        self.admin_label = tk.Label(header, text="ADMIN" if is_admin() else "STANDARD USER",
-                                    fg="#6ee7a8" if is_admin() else "#fbbf24", bg=BG,
+        self.admin_label = tk.Label(header, text="НЕ ВОШЁЛ",
+                                    fg="#fbbf24", bg=BG,
                                     font=("Segoe UI", 8, "bold"))
         self.admin_label.pack(side="right", pady=12)
 
@@ -209,6 +342,7 @@ class RedlineApp:
         self._monitor_tab()
         self._settings_tab()
         self._premium_tab()
+        self._account_tab()
         footer = tk.Label(self.root, text="CREATED BY ROUD  •  REDLINE", bg=BG, fg="#777780",
                           font=("Segoe UI", 8, "bold"))
         footer.pack(pady=(0, 10))
