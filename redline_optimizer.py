@@ -15,12 +15,14 @@ import secrets
 import re
 
 APP_NAME = "REDLINE"
-RED = "#ff3030"
-BG = "#0b0b0d"
-PANEL = "#151518"
-PANEL2 = "#1d1d22"
-TEXT = "#f4f4f5"
-MUTED = "#a1a1aa"
+RED = "#ff2638"
+BG = "#08090c"
+PANEL = "#12151b"
+PANEL2 = "#1b2029"
+TEXT = "#f5f7fb"
+MUTED = "#929baa"
+EDGE = "#303743"
+DARK_RED = "#310d16"
 BLUE = "#3978ff"
 PURPLE = "#9b59ff"
 
@@ -45,8 +47,8 @@ class RedlineApp:
     def __init__(self, root):
         self.root = root
         self.root.title("REDLINE — Ultimate Windows Optimizer")
-        self.root.geometry("1020x700")
-        self.root.minsize(860, 600)
+        self.root.geometry("1120x760")
+        self.root.minsize(900, 640)
         self.root.configure(bg=BG)
         self.settings_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "REDLINE" / "settings.json"
         self.settings = self._load_settings()
@@ -66,9 +68,9 @@ class RedlineApp:
             style.theme_use("clam")
         except Exception:
             pass
-        style.configure("TNotebook", background=BG, borderwidth=0)
-        style.configure("TNotebook.Tab", background=PANEL2, foreground=TEXT, padding=(18, 10), borderwidth=0)
-        style.map("TNotebook.Tab", background=[("selected", self.accent)], foreground=[("selected", "white")])
+        style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(3, 5, 3, 0))
+        style.configure("TNotebook.Tab", background=PANEL2, foreground=MUTED, padding=(17, 12), borderwidth=0, font=("Segoe UI", 9, "bold"))
+        style.map("TNotebook.Tab", background=[("selected", self.accent), ("active", "#303744")], foreground=[("selected", "white"), ("active", TEXT)])
         style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=27, borderwidth=0)
         style.configure("Treeview.Heading", background=PANEL2, foreground=TEXT, relief="flat")
         style.map("Treeview", background=[("selected", "#5a1717")], foreground=[("selected", "white")])
@@ -78,7 +80,8 @@ class RedlineApp:
         hover = self._mix_color(normal, "#ffffff", 0.13)
         b = tk.Button(parent, text=label, command=command, bg=normal, fg="white",
                       activebackground=hover, activeforeground="white", relief="flat", bd=0,
-                      padx=16, pady=10, cursor="hand2", font=("Segoe UI", 9, "bold"))
+                      padx=17, pady=10, cursor="hand2", font=("Segoe UI", 9, "bold"),
+                      highlightthickness=1, highlightbackground=normal)
         b._redline_primary = primary
         b._redline_normal = normal
         b._redline_hover = hover
@@ -144,9 +147,9 @@ class RedlineApp:
                 b.configure(bg=normal, activebackground=hover)
         self.root.configure(bg=BG)
         if self.settings.get("density") == "Компактный":
-            self.root.geometry("940x640")
+            self.root.geometry("1000x680")
         else:
-            self.root.geometry("1020x700")
+            self.root.geometry("1120x760")
 
     def _settings_tab(self):
         page = self._page("Настройки")
@@ -316,24 +319,37 @@ class RedlineApp:
         self._button(hero, "УЗНАТЬ О REDLINE PREMIUM", lambda: messagebox.showinfo("REDLINE PREMIUM", "Премиум-лицензирование ещё не подключено. Не вводите и не покупайте ключи на сторонних сайтах."), True).pack(anchor="w", pady=(12, 0))
 
     def _build(self):
+        # Thin signature strip and compact gaming-style header.
+        tk.Frame(self.root, bg=RED, height=4).pack(fill="x")
         header = tk.Frame(self.root, bg=BG)
-        header.pack(fill="x", padx=24, pady=(20, 12))
-        tk.Label(header, text="RED", fg=TEXT, bg=BG, font=("Segoe UI", 25, "bold")).pack(side="left")
-        tk.Label(header, text="LINE", fg=RED, bg=BG, font=("Segoe UI", 25, "bold")).pack(side="left")
-        tk.Label(header, text="ULTIMATE WINDOWS OPTIMIZER", fg=MUTED, bg=BG,
-                 font=("Segoe UI", 9, "bold")).pack(side="left", padx=18, pady=(12, 0))
-        self.admin_label = tk.Label(header, text="НЕ ВОШЁЛ",
-                                    fg="#fbbf24", bg=BG,
-                                    font=("Segoe UI", 8, "bold"))
-        self.admin_label.pack(side="right", pady=12)
+        header.pack(fill="x", padx=26, pady=(17, 12))
 
+        brand = tk.Frame(header, bg=BG)
+        brand.pack(side="left")
+        logo = tk.Frame(brand, bg=BG)
+        logo.pack(anchor="w")
+        tk.Label(logo, text="RED", fg=TEXT, bg=BG, font=("Segoe UI", 27, "bold")).pack(side="left")
+        tk.Label(logo, text="LINE", fg=RED, bg=BG, font=("Segoe UI", 27, "bold")).pack(side="left")
+        tk.Label(brand, text="ULTIMATE WINDOWS OPTIMIZER  /  PERFORMANCE CONTROL",
+                 fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w", pady=(0, 1))
+
+        right = tk.Frame(header, bg=BG)
+        right.pack(side="right", anchor="center")
+        tk.Label(right, text="SYSTEM STATUS", fg=MUTED, bg=BG,
+                 font=("Segoe UI", 7, "bold")).pack(anchor="e")
+        self.admin_label = tk.Label(right, text="●  НЕ ВОШЁЛ", fg="#fbbf24", bg=BG,
+                                    font=("Segoe UI", 9, "bold"))
+        self.admin_label.pack(anchor="e", pady=(3, 0))
+
+        status_wrap = tk.Frame(self.root, bg=DARK_RED, highlightbackground="#5b1b28", highlightthickness=1)
+        status_wrap.pack(fill="x", padx=26, pady=(0, 13))
+        tk.Frame(status_wrap, bg=RED, width=4).pack(side="left", fill="y")
         self.status = tk.StringVar(value="Добро пожаловать в REDLINE. Перед системными изменениями создайте точку восстановления Windows.")
-        statusbar = tk.Label(self.root, textvariable=self.status, bg="#211012", fg="#ffb4b4",
-                             anchor="w", padx=14, pady=9, font=("Segoe UI", 9))
-        statusbar.pack(fill="x", padx=24, pady=(0, 12))
+        tk.Label(status_wrap, textvariable=self.status, bg=DARK_RED, fg="#ffc3cb",
+                 anchor="w", padx=13, pady=10, font=("Segoe UI", 9)).pack(fill="x")
 
         self.tabs = ttk.Notebook(self.root)
-        self.tabs.pack(fill="both", expand=True, padx=24, pady=(0, 18))
+        self.tabs.pack(fill="both", expand=True, padx=26, pady=(0, 13))
         self._overview_tab()
         self._tweaks_tab()
         self._games_tab()
@@ -343,9 +359,14 @@ class RedlineApp:
         self._settings_tab()
         self._premium_tab()
         self._account_tab()
-        footer = tk.Label(self.root, text="CREATED BY ROUD  •  REDLINE", bg=BG, fg="#777780",
-                          font=("Segoe UI", 8, "bold"))
-        footer.pack(pady=(0, 10))
+
+        footer = tk.Frame(self.root, bg=BG)
+        footer.pack(fill="x", padx=28, pady=(0, 9))
+        tk.Frame(footer, bg=EDGE, height=1).pack(fill="x", pady=(0, 7))
+        tk.Label(footer, text="ROUD  •  REDLINE", bg=BG, fg="#747e8c",
+                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        tk.Label(footer, text="BUILT FOR PERFORMANCE", bg=BG, fg="#515b69",
+                 font=("Segoe UI", 7, "bold")).pack(side="right")
 
     def _page(self, title):
         frame = tk.Frame(self.tabs, bg=BG)
@@ -353,11 +374,17 @@ class RedlineApp:
         return frame
 
     def _section(self, parent, title, desc=""):
-        box = tk.Frame(parent, bg=PANEL, padx=18, pady=16, highlightbackground="#303037", highlightthickness=1)
-        box.pack(fill="x", padx=16, pady=10)
-        tk.Label(box, text=title, bg=PANEL, fg=TEXT, font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        outer = tk.Frame(parent, bg=PANEL, highlightbackground=EDGE, highlightthickness=1)
+        outer.pack(fill="x", padx=16, pady=10)
+        tk.Frame(outer, bg=RED, width=3).pack(side="left", fill="y")
+        box = tk.Frame(outer, bg=PANEL, padx=17, pady=15)
+        box.pack(side="left", fill="both", expand=True)
+        tk.Label(box, text=title, bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 12, "bold")).pack(anchor="w")
+        tk.Frame(box, bg=RED, height=2, width=42).pack(anchor="w", pady=(6, 2))
         if desc:
-            tk.Label(box, text=desc, bg=PANEL, fg=MUTED, font=("Segoe UI", 9), wraplength=850, justify="left").pack(anchor="w", pady=(5, 10))
+            tk.Label(box, text=desc, bg=PANEL, fg=MUTED, font=("Segoe UI", 9),
+                     wraplength=900, justify="left").pack(anchor="w", pady=(5, 10))
         return box
 
     def _overview_tab(self):
