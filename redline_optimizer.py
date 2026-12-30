@@ -508,7 +508,7 @@ class RedlineApp:
         text = profiles.get(self.game_var.get(), profiles["Fortnite"])
         self.game_profile_text.configure(state="normal")
         self.game_profile_text.delete("1.0", "end")
-        self.game_profile_text.insert("1.0", text.replace("\\\\n", "\\n"))
+        self.game_profile_text.insert("1.0", text.replace("\\n", "\n"))
         self.game_profile_text.configure(state="disabled")
 
     def open_fortnite_config(self):
