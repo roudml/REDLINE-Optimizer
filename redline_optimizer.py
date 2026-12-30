@@ -577,27 +577,7 @@ class RedlineApp:
             self.monitor_labels[key] = value
         self._button(box, "ОБНОВИТЬ СЕЙЧАС", self.refresh_monitor).pack(anchor="w", pady=(12, 0))
 
-    def refresh_monitor(self):
-        try:
-            import psutil
-            cpu = psutil.cpu_percent(interval=None)
-            ram = psutil.virtual_memory()
-            disk = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\")
-            self.monitor_labels["cpu"].configure(text=f"{cpu:.0f}%")
-            self.monitor_labels["ram"].configure(text=f"{ram.percent:.0f}% ({ram.used // (1024**3)} / {ram.total // (1024**3)} GB)")
-            self.monitor_labels["disk"].configure(text=f"{disk.free // (1024**3)} GB свободно")
-        except Exception:
-            for k in ("cpu", "ram", "disk"):
-                self.monitor_labels[k].configure(text="Нет данных")
-        gpu = "Не определён"
-        try:
-            r = run_command(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController | Select-Object -First 1 -ExpandProperty Name)"])
-            if r and r.returncode == 0 and r.stdout.strip():
-                gpu = r.stdout.strip()
-        except Exception:
-            pass
-        self.monitor_labels["gpu"].configure(text=gpu[:55])
-        self.root.after(4000, self.refresh_monitor)
+    ef refresh_monitor(self)
 
     def open_tool(self, command):
         try:
