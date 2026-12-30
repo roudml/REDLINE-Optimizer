@@ -577,30 +577,31 @@ class RedlineApp:
             self.monitor_labels[key] = value
         self._button(box, "ОБНОВИТЬ СЕЙЧАС", self.refresh_monitor).pack(anchor="w", pady=(12, 0))
 
-    ef refresh_monitor(self)
-
-    def open_tool(self, command):
-        try:
-            if " " in command:
-                subprocess.Popen(command, shell=True)
-            else:
-                os.startfile(command)
-        except Exception as exc:
-            messagebox.showerror("REDLINE", f"Не удалось открыть инструмент:\n{exc}")
-
-    def open_uri(self, uri):
-        try:
-            os.startfile(uri)
-        except Exception as exc:
-            messagebox.showerror("REDLINE", f"Не удалось открыть раздел Windows:\n{exc}")
-
-def main():
-    if os.name != "nt":
-        print("REDLINE предназначен для Windows 10/11.")
-        return
-    root = tk.Tk()
-    RedlineApp(root)
-    root.mainloop()
-
-if __name__ == "__main__":
-    main()
+        def refresh_monitor(self):
+            # Отменяем прошлый таймер, чтобы кнопка не создавала новые циклы.
+            if getattr(self, "monitor_job", None):
+                self.root.after_cancel(self.monitor_job)
+            try:
+                import psutil
+                cpu = psutil.cpu_percent(interval=None)
+                ram = psutil.virtual_memory()
+                disk = psutil.disk_usage(os.environ.get("SystemDrive", "C:") + "\\")
+                self.monitor_labels["cpu"].configure(text=f"{cpu:.0f}%")
+                self.monitor_labels["ram"].configure(text=f"{ram.percent:.0f}% ({ram.used // (1024**3)} / {ram.total // (1024**3)} GB)")
+                self.monitor_labels["disk"].configure(text=f"{disk.free // (1024**3)} GB свободно")
+            except Exception:
+                for k in ("cpu", "ram", "disk"):
+                    self.monitor_labels[k].configure(text="Нет данных")
+    
+            # Видеокарту определяем один раз и в фоне, чтобы окно не зависало.
+            if not hasattr(self, "gpu_name"):
+                self.gpu_name = None
+    
+                def detect_gpu():
+                    r = run_command(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController | Select-Object -First 1 -ExpandProperty Name)"])
+                    name = r.stdout.strip() if r and r.returncode == 0 and r.stdout else ""
+                    self.gpu_name = name or "Не определён"
+    
+                threading.Thread(target=detect_gpu, daemon=True).start()
+            self.monitor_labels["gpu"].configure(text=(self.gpu_name or "Определяется...")[:55])
+            self.monitor_job = self.root.after(4000, self.refresh_monitor)
