@@ -26,7 +26,7 @@ jobs:
 
       - name: Build EXE
         run: |
-          pyinstaller --noconfirm --clean --windowed --onefile --name REDLINE_Optimizer --collect-all psutil redline_optimizer.py
+          pyinstaller --noconfirm --clean --windowed --onefile --name REDLINE_Optimizer --icon REDLINE.ico --add-data "REDLINE.ico;." --collect-all psutil redline_optimizer.py
 
       - name: Package ZIP
         run: |
