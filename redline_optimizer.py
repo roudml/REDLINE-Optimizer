@@ -203,6 +203,7 @@ class RedlineApp:
         self.tabs.pack(fill="both", expand=True, padx=24, pady=(0, 18))
         self._overview_tab()
         self._tweaks_tab()
+        self._games_tab()
         self._cleanup_tab()
         self._startup_tab()
         self._monitor_tab()
